@@ -2,7 +2,7 @@
 doc_type: prd
 status: draft
 depends_on: []
-last_updated: 2026-08-02
+last_updated: 2026-08-03
 ---
 
 # Nexus — PRD
@@ -67,42 +67,52 @@ Team members are represented as **data** (names attached to milestones, leave re
 
 ### Move a task across the Kanban board
 **Feature:** Kanban board
+**As a** Owner/PM, **I want** to drag a task card between columns, **so that** its status reflects my actual progress without extra bookkeeping
 **Given** a task card exists in the "In Progress" column, **When** the Owner/PM drags it to "Done", **Then** the card's status updates immediately and the change is reflected in that day's stand-up generation.
 
 ### Capture a quick personal to-do
 **Feature:** Personal to-do list
+**As a** Owner/PM, **I want** to add an ad-hoc to-do without tying it to a project, **so that** I can capture quick tasks without the overhead of Kanban card setup
 **Given** the Owner/PM is on any screen, **When** they add a new to-do item without assigning it to a project, **Then** it appears in their to-do list and is included in deadline/stand-up views if it has a due date.
 
 ### See what's due this week
 **Feature:** Deadline dashboard
+**As a** Owner/PM, **I want** to see my tasks and the team's milestones in one sorted list, **so that** I know what's coming up without checking multiple tools
 **Given** the Owner/PM has open tasks with due dates and the team has upcoming milestones, **When** they open the deadline dashboard, **Then** they see both, merged into a single list sorted by date, with overdue items flagged.
 
 ### Plan a project timeline
 **Feature:** Gantt chart
+**As a** Owner/PM, **I want** to see a project's deliverables plotted across a timeline, **so that** I can plan and communicate scheduling at a glance
 **Given** a project has deliverables with start/end dates, **When** the Owner/PM opens the project's Gantt view, **Then** they see each deliverable plotted as a bar across the timeline, with milestones marked.
 
 ### Record a project milestone
 **Feature:** Key dates & milestones tracking
+**As a** Owner/PM, **I want** to record a milestone with a target date, **so that** it's visible everywhere I plan and track the project
 **Given** the Owner/PM is planning a project, **When** they add a milestone with a name and target date, **Then** it appears on the Gantt chart, the deadline dashboard, and can be referenced from the wiki.
 
 ### Attach a requirement to a project
 **Feature:** Project requirements tracking
+**As a** Owner/PM, **I want** to record a requirement against a project and link it elsewhere, **so that** decisions and work stay traceable back to why they exist
 **Given** a project exists, **When** the Owner/PM records a requirement against it, **Then** the requirement is listed under that project and can be linked from a Kanban card or wiki page.
 
 ### Ask a question about past decisions
 **Feature:** LLM wiki — AI Q&A
+**As a** Owner/PM, **I want** to ask a natural-language question over the wiki, **so that** I can find past decisions without hunting through pages myself
 **Given** the wiki contains prior pages about a topic, **When** the Owner/PM asks a natural-language question, **Then** the app returns a synthesized answer with a link to the source page(s), rather than a plain keyword search result.
 
 ### Turn rough notes into a wiki page
 **Feature:** LLM wiki — AI-assisted writing
+**As a** Owner/PM, **I want** AI to expand my bullet-point notes into prose, **so that** I can document decisions quickly without writing full pages by hand
 **Given** the Owner/PM has a bullet-point outline in a wiki page, **When** they request AI expansion, **Then** the outline is turned into readable prose they can edit further, without losing any of the original points.
 
 ### Log a team member's leave
 **Feature:** Team leave/absence tracker
+**As a** Owner/PM, **I want** to log a team member's leave dates, **so that** their availability shows up alongside deadlines
 **Given** a team member will be off on specific dates, **When** the Owner/PM logs the leave against that person, **Then** it appears on the deadline dashboard for that date range so availability is visible alongside deadlines.
 
 ### Generate today's stand-up
 **Feature:** Daily stand-up generator
+**As a** Owner/PM, **I want** a stand-up update generated from my recent Kanban/to-do activity, **so that** I don't have to manually reconstruct it every morning
 **Given** Kanban cards were moved and to-dos completed since the last stand-up, **When** the Owner/PM requests today's stand-up, **Then** the app produces a "what I did / what I'm doing / blockers" style summary they can copy and post as their update.
 
 ## Success Metrics (KPIs)
