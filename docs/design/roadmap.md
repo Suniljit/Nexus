@@ -1,7 +1,7 @@
 ---
 doc_type: roadmap
 status: draft
-depends_on: [prd]
+depends_on: []
 last_updated: 2027-01-01
 ---
 
@@ -58,7 +58,6 @@ Alternative considered: Supabase (more built in, but free projects can be paused
 - Project requirements, linkable from tasks
 - iPhone web app with Today, capture and board
 - Deadline and reminder notifications
-- Team leave tracker (from the original PRD, to be confirmed)
 - *Suggested:* weekly review screen (stale tasks, slipping milestones, projects with no next action)
 
 ### Phase 4: Wiki and AI
@@ -78,6 +77,5 @@ Alternative considered: Supabase (more built in, but free projects can be paused
 | Question | Working assumption |
 |---|---|
 | Is the Outlook calendar a work account, and may meeting details be copied to a personal cloud? | Check before phase 2. Fallback: keep meetings on the Mac only, which hides them from Duet and the iPhone |
-| Keep the team leave tracker? | Kept, in phase 3 |
 | Is Claude Duet available to me? It needs a paid Claude plan and is not offered in the EEA, UK or Switzerland ([announcement](https://claude.com/resources/articles/claude-duet-waitlist-lifted)) | Yes. The MCP server also works with other Claude apps |
 | Is an installable web app enough on iPhone? | Yes for now |
