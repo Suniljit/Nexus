@@ -1,0 +1,313 @@
+import { XIcon } from "lucide-react";
+import { useState } from "react";
+import { DeleteButton } from "@/components/DeleteButton";
+import { Select } from "@/components/Select";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { isEvening, type TaskPatch } from "@/core/actions";
+import { addDays, type Day } from "@/core/dates";
+import type { ChecklistItem, Task, When } from "@/core/model";
+import { useNexus } from "@/hooks/use-nexus";
+
+type Choice = "inbox" | "today" | "evening" | "date" | "anytime" | "someday";
+
+function choiceOf(task: Task, today: Day): Choice {
+  if (task.when.kind !== "date") return task.when.kind;
+  if (task.when.date > today) return "date";
+  return isEvening(task, today) ? "evening" : "today";
+}
+
+function parseTags(text: string): string[] {
+  const tags = text.split(",").map((tag) => tag.trim());
+  return [...new Set(tags.filter(Boolean))];
+}
+
+function Checklist({
+  items,
+  onChange,
+}: {
+  items: ChecklistItem[];
+  onChange: (items: ChecklistItem[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const set = (id: string, change: Partial<ChecklistItem>) => {
+    onChange(items.map((i) => (i.id === id ? { ...i, ...change } : i)));
+  };
+  const add = () => {
+    if (!text.trim()) return;
+    onChange([
+      ...items,
+      { id: crypto.randomUUID(), text: text.trim(), done: false },
+    ]);
+    setText("");
+  };
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="mb-1 text-sm font-medium">Checklist</legend>
+      {items.map((item) => (
+        <div key={item.id} className="flex items-center gap-2">
+          <Checkbox
+            checked={item.done}
+            aria-label={`Done: ${item.text}`}
+            onCheckedChange={(checked) => {
+              set(item.id, { done: checked === true });
+            }}
+          />
+          <Input
+            aria-label="Checklist item"
+            value={item.text}
+            onChange={(event) => {
+              set(item.id, { text: event.target.value });
+            }}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Remove ${item.text}`}
+            onClick={() => {
+              onChange(items.filter((i) => i.id !== item.id));
+            }}
+          >
+            <XIcon />
+          </Button>
+        </div>
+      ))}
+      <Input
+        aria-label="New checklist item"
+        placeholder="Add an item, then press Enter"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+        onBlur={add}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          add();
+        }}
+      />
+    </fieldset>
+  );
+}
+
+/** Edit one to-do. Closing it any way saves what changed. */
+export function TaskDialog({
+  task,
+  onClose,
+}: {
+  task: Task;
+  onClose: () => void;
+}) {
+  const { data, today, dispatch } = useNexus();
+  const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.notes);
+  const [choice, setChoice] = useState(() => choiceOf(task, today));
+  const [date, setDate] = useState(() =>
+    task.when.kind === "date" && task.when.date > today
+      ? task.when.date
+      : addDays(today, 1),
+  );
+  const [deadline, setDeadline] = useState(task.deadline ?? "");
+  const [projectId, setProjectId] = useState(task.projectId ?? "");
+  const [columnId, setColumnId] = useState(task.columnId);
+  const [tags, setTags] = useState(task.tags.join(", "));
+  const [checklist, setChecklist] = useState(task.checklist);
+
+  function when(): When {
+    switch (choice) {
+      case "today":
+        return { kind: "date", date: today, evening: false };
+      case "evening":
+        return { kind: "date", date: today, evening: true };
+      case "date":
+        return date
+          ? { kind: "date", date, evening: false }
+          : { kind: "anytime" };
+      default:
+        return { kind: choice };
+    }
+  }
+
+  // Only what changed, so that saving does not reorder or rewrite anything.
+  function changes(): TaskPatch {
+    const patch: TaskPatch = {};
+    if (title !== task.title) patch.title = title;
+    if (notes !== task.notes) patch.notes = notes;
+    const moved =
+      choice !== choiceOf(task, today) ||
+      (choice === "date" &&
+        task.when.kind === "date" &&
+        date !== task.when.date);
+    if (moved) patch.when = when();
+    if ((deadline || null) !== task.deadline) {
+      patch.deadline = deadline || null;
+    }
+    if ((projectId || null) !== task.projectId) {
+      patch.projectId = projectId || null;
+    }
+    if (columnId !== task.columnId) patch.columnId = columnId;
+    if (tags !== task.tags.join(", ")) patch.tags = parseTags(tags);
+    if (checklist !== task.checklist) {
+      patch.checklist = checklist.filter((item) => item.text.trim());
+    }
+    return patch;
+  }
+
+  function saveAndClose() {
+    const patch = changes();
+    if (Object.keys(patch).length > 0) {
+      dispatch({ type: "task/update", id: task.id, patch });
+    }
+    onClose();
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) saveAndClose();
+      }}
+    >
+      <DialogContent className="max-h-[90svh] overflow-y-auto">
+        <DialogTitle className="sr-only">Edit to-do</DialogTitle>
+        <DialogDescription className="sr-only">
+          Changes are saved when you close this.
+        </DialogDescription>
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveAndClose();
+          }}
+        >
+          <Input
+            className="mr-6 w-auto font-medium"
+            aria-label="Title"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+            }}
+          />
+          <Textarea
+            aria-label="Notes"
+            placeholder="Notes"
+            value={notes}
+            onChange={(event) => {
+              setNotes(event.target.value);
+            }}
+          />
+          <div className="grid grid-cols-2 gap-3 text-sm font-medium">
+            <label className="flex flex-col gap-1">
+              When
+              <Select
+                value={choice}
+                onChange={(event) => {
+                  setChoice(event.target.value as Choice);
+                }}
+              >
+                <option value="inbox" disabled={projectId !== ""}>
+                  Inbox
+                </option>
+                <option value="today">Today</option>
+                <option value="evening">This Evening</option>
+                <option value="date">On a date</option>
+                <option value="anytime">Anytime</option>
+                <option value="someday">Someday</option>
+              </Select>
+            </label>
+            {choice === "date" ? (
+              <label className="flex flex-col gap-1">
+                Date
+                <Input
+                  type="date"
+                  min={addDays(today, 1)}
+                  value={date}
+                  onChange={(event) => {
+                    setDate(event.target.value);
+                  }}
+                />
+              </label>
+            ) : (
+              <span />
+            )}
+            <label className="flex flex-col gap-1">
+              Deadline
+              <Input
+                type="date"
+                value={deadline}
+                onChange={(event) => {
+                  setDeadline(event.target.value);
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              Tags
+              <Input
+                placeholder="home, errand"
+                value={tags}
+                onChange={(event) => {
+                  setTags(event.target.value);
+                }}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              Project
+              <Select
+                value={projectId}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setProjectId(next);
+                  if (next && choice === "inbox") setChoice("anytime");
+                }}
+              >
+                <option value="">None</option>
+                {data.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            {projectId && task.columnId && (
+              <label className="flex flex-col gap-1">
+                Board column
+                <Select
+                  value={columnId ?? ""}
+                  onChange={(event) => {
+                    setColumnId(event.target.value);
+                  }}
+                >
+                  {data.columns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            )}
+          </div>
+          <Checklist items={checklist} onChange={setChecklist} />
+          <div className="flex justify-between gap-2">
+            <DeleteButton
+              label="Delete to-do"
+              onDelete={() => {
+                dispatch({ type: "task/delete", id: task.id });
+                onClose();
+              }}
+            />
+            <Button type="submit">Done</Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
