@@ -2,7 +2,7 @@
 doc_type: prd
 status: draft
 depends_on: []
-last_updated: 2026-08-03
+last_updated: 2027-01-01
 ---
 
 # Nexus — PRD
@@ -12,7 +12,11 @@ The Owner/PM manages deliverables and a team's day-to-day work across a fragment
 
 Nexus is a single, integrated, solo-operated tool that replaces that toolchain: one place to plan (Gantt, milestones, requirements), execute (Kanban, to-dos), document (an AI-assisted wiki), track the team's leave, and report (an auto-generated daily stand-up), so nothing needs to be reconstructed by hand each morning.
 
+Above all it is a personal tool: projects and every task in one place, used daily as the to-do list, and readable by an AI agent (ideally Claude Duet). Phasing is in the [roadmap](roadmap.md).
+
 **Goals**
+- Replace the separate to-do app, not only the project tracker.
+- Let an AI agent read (and update) tasks to answer "what do I need to do?" and draft the stand-up.
 - Consolidate deliverable planning, task execution, documentation, and team leave tracking into one app.
 - Eliminate the manual work of compiling a daily stand-up update.
 - Give a single, reliable view of upcoming deadlines and milestones — for the Owner/PM's own work and for the team's availability.
@@ -26,7 +30,13 @@ Team members are represented as **data** (names attached to milestones, leave re
 
 ## Feature Scope
 
-### Must-haves (MVP)
+### Must-haves
+Delivered in phases; see the [roadmap](roadmap.md).
+
+- **Today view** (Things 3 style): today's meetings and tasks together, with drag to prioritise.
+- **Calendar**: show Outlook or Apple Calendar meetings (read only).
+- **Agent access**: a remote MCP server so Claude Duet and other Claude apps can read and update tasks.
+- **Mac app and web**, with cloud sync at no running cost.
 - **Kanban board** — create, move, and manage cards representing the Owner/PM's own deliverables/tasks across configurable columns (e.g. To Do / In Progress / Done).
 - **Personal to-do list** — lightweight, non-project-bound tasks alongside the Kanban board.
 - **Deadline dashboard** — a single view of upcoming deadlines across the Owner/PM's tasks and team milestones, sorted by date/urgency.
@@ -44,11 +54,14 @@ Team members are represented as **data** (names attached to milestones, leave re
 - Deadline/reminder notifications (e.g. overdue task or upcoming milestone alerts).
 - Unified search across wiki pages, tasks, and requirements.
 - Reporting/analytics dashboard (burndown, velocity).
+- In-app AI chat, as an alternative to Duet.
+- iPhone access, first as an installable web app.
+- Slack, Jira and Microsoft Teams integrations (undecided).
 
 ### Out-of-scope
-- Multi-user accounts, authentication, or role/permission systems — this is a single-user tool in v1.
-- Mobile app — web only.
-- Third-party integrations (Slack, Google Calendar, Jira, email).
+- Multi-user accounts or role/permission systems. This is a single-user tool; sign-in exists only to protect the owner's data.
+- Native iOS app in v1.
+- Email and Google Calendar integrations.
 - Tracking team members' individual task work — only their leave/absence is tracked, not their deliverables.
 
 ## User Stories & Acceptance Criteria
@@ -114,6 +127,16 @@ Team members are represented as **data** (names attached to milestones, leave re
 **Feature:** Daily stand-up generator
 **As a** Owner/PM, **I want** a stand-up update generated from my recent Kanban/to-do activity, **so that** I don't have to manually reconstruct it every morning
 **Given** Kanban cards were moved and to-dos completed since the last stand-up, **When** the Owner/PM requests today's stand-up, **Then** the app produces a "what I did / what I'm doing / blockers" style summary they can copy and post as their update.
+
+### See and order today's work
+**Feature:** Today view
+**As a** Owner/PM, **I want** today's meetings and tasks on one screen that I can reorder, **so that** I know what to do next
+**Given** there are meetings and tasks for today, **When** the Owner/PM drags a task above another, **Then** the new order is saved and shown on every device.
+
+### Ask an agent what to do
+**Feature:** Agent access
+**As a** Owner/PM, **I want** Claude Duet to read my tasks, **so that** I can ask what is due without opening the app
+**Given** Nexus is added as a connector, **When** the Owner/PM asks what is due today, **Then** the answer matches the Today view.
 
 ## Success Metrics (KPIs)
 Framework: **HEART** — appropriate for a single-user, usability-focused internal tool rather than a growth product.
