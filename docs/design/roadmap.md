@@ -10,8 +10,8 @@ last_updated: 2027-01-01
 ## Goal
 Nexus is my own personal project management tool: projects and all my tasks in one place, used daily as my to-do list, and readable by an AI agent (ideally Claude Duet) so it can tell me what to do and draft my stand-up.
 
-## Proposed principles
-These are recommendations, open to change.
+## Principles
+These were agreed on 2027-01-01 and can still change.
 
 1. **One task, many views.** A board card and a to-do are the same record. The board groups tasks by column, Today and Upcoming group them by date, the Gantt plots them by start and end. A to-do with no project is simply not on a board. Nothing is ever copied or kept in step by hand.
 2. **Agent-readable from the start.** Data lives in the cloud behind a remote MCP server, so Duet can read it even when the Mac is asleep.
@@ -31,6 +31,16 @@ Alternative considered: Supabase (more built in, but free projects can be paused
 
 ## Phases
 
+### Phase 0: Engineering foundations (priority, before any feature)
+- Project skeleton with TypeScript strict mode, linting, formatting and a test runner
+- Pre-commit hook: format, lint and secret scan on changed files
+- Pre-push hook: type check and tests
+- CI on every pull request and on main (GitHub Actions): the same checks plus a build. Linux runners for most jobs, macOS only to build the app
+- Checks must pass before a pull request merges
+- *Suggested:* automated dependency updates, and automatic deploy of the web app and Worker from main
+
+**Done when:** a change that breaks lint, types or tests is stopped locally and in CI.
+
 ### Phase 1: Tasks (replace the to-do list)
 - Projects and areas, tasks with notes, checklists, tags, start date and deadline
 - Things 3 style views: Inbox, Today (with This Evening), Upcoming, Anytime, Someday, Logbook
@@ -45,7 +55,8 @@ Alternative considered: Supabase (more built in, but free projects can be paused
 **Done when:** I no longer need my old to-do app for a working week.
 
 ### Phase 2: Calendar and agent
-- Meetings in Today beside tasks. The Mac app reads the calendars already in Apple Calendar (which Fantastical can also use), including Outlook if that account is added there, then syncs them to the cloud
+- Meetings in Today beside tasks. The Mac app reads the calendars already in Apple Calendar (which Fantastical can also use), including the work Outlook account if it is added there, then syncs them to the cloud
+- Copy only title, time, location and description. Never copy attachments
 - MCP server: read today, deadlines, projects and activity; create and update tasks
 - Daily stand-up: done, doing, blocked
 - *Suggested:* "Plan my day" prompt that proposes a Today order around meetings
@@ -76,6 +87,6 @@ Alternative considered: Supabase (more built in, but free projects can be paused
 ## Open questions
 | Question | Working assumption |
 |---|---|
-| Is the Outlook calendar a work account, and may meeting details be copied to a personal cloud? | Check before phase 2. Fallback: keep meetings on the Mac only, which hides them from Duet and the iPhone |
+| Can the work Outlook account be added to Apple Calendar? Some employers block this | Yes. Check at the start of phase 2 |
 | Is Claude Duet available to me? It needs a paid Claude plan and is not offered in the EEA, UK or Switzerland ([announcement](https://claude.com/resources/articles/claude-duet-waitlist-lifted)) | Yes. The MCP server also works with other Claude apps |
 | Is an installable web app enough on iPhone? | Yes for now |
