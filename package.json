@@ -31,7 +31,6 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261229.1",
     "@eslint/js": "^10.0.1",
-    "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

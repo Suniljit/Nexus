@@ -46,6 +46,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run package:mac
+        env:
+          # The signature is ad-hoc (no certificate), so signing PR builds is safe.
+          CSC_FOR_PULL_REQUEST: "true"
+      - name: Check the app's signature
+        run: codesign --verify --deep --strict release/mac-arm64/Nexus.app
       - name: Check that the packaged app starts and renders
         run: release/mac-arm64/Nexus.app/Contents/MacOS/Nexus
         env:
