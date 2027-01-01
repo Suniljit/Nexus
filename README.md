@@ -1,1 +1,45 @@
 # Nexus
+
+A personal project management and to-do app: a web app, wrapped with Electron
+for macOS, with a Cloudflare Worker behind it.
+
+## Setup
+
+Needs Node 24.15 or later (see `.nvmrc`).
+
+```sh
+npm install   # also installs the git hooks
+```
+
+## Commands
+
+| Command               | What it does                                 |
+| --------------------- | -------------------------------------------- |
+| `npm run dev`         | Web app with hot reload                      |
+| `npm run dev:mac`     | Build, then open the Mac app                 |
+| `npm run package:mac` | Package `Nexus.app` into `release/`          |
+| `npm run check`       | Everything CI checks, apart from the Mac job |
+| `npm run format`      | Format all files                             |
+
+## Layout
+
+| Folder      | Contents                             |
+| ----------- | ------------------------------------ |
+| `src/`      | Web app (React, Tailwind, shadcn/ui) |
+| `electron/` | Mac app shell                        |
+| `worker/`   | Cloudflare Worker (the API)          |
+
+## Checks
+
+- **Pre-commit:** formats, lints and scans the staged files for secrets.
+- **Pre-push:** type checks and runs the tests.
+- **CI:** runs all of the above on the whole project, builds the web app, the
+  Worker and the Mac app, and checks that the Mac app starts. `main` requires the
+  `CI passed` check.
+
+## Deploying
+
+Pushes to `main` deploy the web app and Worker once these repository secrets
+exist: `CLOUDFLARE_API_TOKEN` (created from the "Edit Cloudflare Workers"
+template) and `CLOUDFLARE_ACCOUNT_ID`. Until then the deploy step is skipped.
+There is no sign-in yet, so a deployed app is reachable by anyone with its URL.

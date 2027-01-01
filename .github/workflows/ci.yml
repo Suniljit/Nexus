@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Lint, types, tests, build
+    runs-on: ubuntu-latest
+    env:
+      # Linux only builds and tests; it never launches Electron.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run secrets
+      - run: npm run build
+      - run: npm run build:worker
+
+  mac:
+    name: Build Mac app
+    needs: checks
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run package:mac
+        env:
+          # The signature is ad-hoc (no certificate), so signing PR builds is safe.
+          CSC_FOR_PULL_REQUEST: "true"
+      - name: Check the app's signature
+        run: codesign --verify --deep --strict release/mac-arm64/Nexus.app
+      - name: Check that the packaged app starts and renders
+        run: release/mac-arm64/Nexus.app/Contents/MacOS/Nexus
+        env:
+          NEXUS_SMOKE_TEST: "1"
+        timeout-minutes: 2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Nexus-mac-arm64
+          path: release/*.zip
+          retention-days: 14
+          if-no-files-found: error
+
+  # The single check that branch protection requires.
+  ci:
+    name: CI passed
+    needs: [checks, mac]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+
+  deploy:
+    name: Deploy web app and Worker
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Skip if Cloudflare is not set up yet
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::Deploy skipped. Add the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to turn it on."
+      - uses: actions/checkout@v7
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/setup-node@v7
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - run: npm run build:web
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - run: npx wrangler deploy
+        if: env.CLOUDFLARE_API_TOKEN != ''

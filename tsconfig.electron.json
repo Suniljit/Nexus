@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "rootDir": "electron",
+    "outDir": "dist-electron",
+    "types": ["node"]
+  },
+  "include": ["electron"],
+  "exclude": ["electron/**/*.test.ts"]
+}
