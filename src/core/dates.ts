@@ -17,6 +17,28 @@ export function addDays(day: Day, count: number): Day {
   return toDay(date);
 }
 
+/** The same day of a later month, or its last day if it is shorter. */
+export function addMonths(day: Day, count: number): Day {
+  const date = fromDay(day);
+  const wanted = date.getDate();
+  date.setDate(1);
+  date.setMonth(date.getMonth() + count);
+  const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  date.setDate(Math.min(wanted, last));
+  return toDay(date);
+}
+
+export function daysBetween(from: Day, to: Day): number {
+  // Rounded, because a day with a clock change is not 24 hours long.
+  return Math.round(
+    (fromDay(to).getTime() - fromDay(from).getTime()) / 86_400_000,
+  );
+}
+
+export function isWeekend(day: Day): boolean {
+  return fromDay(day).getDay() % 6 === 0;
+}
+
 const long = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
   day: "numeric",

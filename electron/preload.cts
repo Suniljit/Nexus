@@ -19,4 +19,21 @@ electron.contextBridge.exposeInMainWorld("nexusFile", {
   write: (json: string) => call("write", json),
   keep: (reason: string) => call("keep", reason),
   reveal: () => call("reveal"),
+  onChange: (listener: () => void) => {
+    const handle = () => {
+      listener();
+    };
+    electron.ipcRenderer.on("nexus:changed", handle);
+    return () => {
+      electron.ipcRenderer.removeListener("nexus:changed", handle);
+    };
+  },
+});
+
+electron.contextBridge.exposeInMainWorld("nexusCapture", {
+  shortcut: () =>
+    electron.ipcRenderer.sendSync("nexus:capture", "shortcut") as unknown,
+  hide: () => {
+    electron.ipcRenderer.sendSync("nexus:capture", "hide");
+  },
 });

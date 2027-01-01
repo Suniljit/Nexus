@@ -1,3 +1,4 @@
+import { RepeatIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatShort, type Day } from "@/core/dates";
@@ -11,6 +12,17 @@ function details(task: Task, today: Day): ReactNode[] {
       {tag}
     </span>
   ));
+  if (task.repeat) {
+    parts.push(
+      <RepeatIcon
+        key="repeat"
+        role="img"
+        aria-label="Repeats"
+        aria-hidden={false}
+        className="size-3.5"
+      />,
+    );
+  }
   if (task.checklist.length > 0) {
     const done = task.checklist.filter((item) => item.done).length;
     parts.push(

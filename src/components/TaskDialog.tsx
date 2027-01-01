@@ -1,6 +1,7 @@
 import { XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
+import { RepeatFields } from "@/components/RepeatFields";
 import { Select } from "@/components/Select";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -12,10 +13,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { isEvening, type TaskPatch } from "@/core/actions";
-import { addDays, type Day } from "@/core/dates";
+import { isEvening, reduce, type TaskPatch } from "@/core/actions";
+import { addDays, formatShort, type Day } from "@/core/dates";
 import type { ChecklistItem, Task, When } from "@/core/model";
+import { nextDate } from "@/core/repeat";
 import { useNexus } from "@/hooks/use-nexus";
+import { draftOf, ruleOf } from "@/lib/repeat-draft";
 
 type Choice = "inbox" | "today" | "evening" | "date" | "anytime" | "someday";
 
@@ -121,6 +124,12 @@ export function TaskDialog({
   const [columnId, setColumnId] = useState(task.columnId);
   const [tags, setTags] = useState(task.tags.join(", "));
   const [checklist, setChecklist] = useState(task.checklist);
+  const [repeat, setRepeat] = useState(() => draftOf(task.repeat));
+  const [moveSeries, setMoveSeries] = useState(false);
+
+  const rule = ruleOf(repeat);
+  const ruleChanged =
+    JSON.stringify(rule) !== JSON.stringify(ruleOf(draftOf(task.repeat)));
 
   function when(): When {
     switch (choice) {
@@ -135,6 +144,22 @@ export function TaskDialog({
       default:
         return { kind: choice };
     }
+  }
+
+  function datesChanged(patch: TaskPatch): boolean {
+    return patch.when !== undefined || patch.deadline !== undefined;
+  }
+
+  /** The date of the copy that ticking this off today would create. */
+  function upcoming(patch: TaskPatch): Day | null {
+    const saved = reduce(data, {
+      type: "task/update",
+      id: task.id,
+      patch,
+      at: task.updatedAt,
+      today,
+    }).tasks.find((t) => t.id === task.id);
+    return saved?.repeat ? nextDate(saved.repeat, today) : null;
   }
 
   // Only what changed, so that saving does not reorder or rewrite anything.
@@ -154,6 +179,10 @@ export function TaskDialog({
     if ((projectId || null) !== task.projectId) {
       patch.projectId = projectId || null;
     }
+    // Sending the rule again restarts the series at the new date.
+    if (ruleChanged || (moveSeries && datesChanged(patch))) {
+      patch.repeat = rule;
+    }
     if (columnId !== task.columnId) patch.columnId = columnId;
     if (tags !== task.tags.join(", ")) patch.tags = parseTags(tags);
     if (checklist !== task.checklist) {
@@ -169,6 +198,9 @@ export function TaskDialog({
     }
     onClose();
   }
+
+  const pending = changes();
+  const next = task.completedAt ? null : upcoming(pending);
 
   // Quitting with the dialog open saves too.
   useEffect(() => {
@@ -302,7 +334,24 @@ export function TaskDialog({
                 </Select>
               </label>
             )}
+            <RepeatFields draft={repeat} onChange={setRepeat} />
           </div>
+          {task.repeat && rule && !ruleChanged && datesChanged(pending) && (
+            <label className="flex items-center gap-2">
+              <Checkbox
+                checked={moveSeries}
+                onCheckedChange={(checked) => {
+                  setMoveSeries(checked === true);
+                }}
+              />
+              Move the later ones too
+            </label>
+          )}
+          {next && (
+            <p className="text-muted-foreground">
+              Ticked off today, the next one is {formatShort(next, today)}.
+            </p>
+          )}
           <Checklist items={checklist} onChange={setChecklist} />
           <div className="flex justify-between gap-2">
             <DeleteButton

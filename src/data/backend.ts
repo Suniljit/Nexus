@@ -7,11 +7,21 @@ export interface NexusFile {
   write: (json: string) => void;
   keep: (reason: "unreadable" | "before-import") => string;
   reveal: () => void;
+  /** Calls `listener` when another window saves. Returns how to stop. */
+  onChange: (listener: () => void) => () => void;
+}
+
+/** Quick capture, as the preload script offers it. */
+export interface NexusCapture {
+  /** The keys that open it, or null if another app has them. */
+  shortcut: () => string | null;
+  hide: () => void;
 }
 
 declare global {
   interface Window {
     nexusFile?: NexusFile;
+    nexusCapture?: NexusCapture;
   }
 }
 
@@ -72,8 +82,8 @@ export function fileBackend(file: NexusFile, old: Storage): Backend {
     read: () => file.read() ?? moveOldData(),
     write: file.write,
     keep: file.keep,
-    // The app allows one window and one copy, so nothing else writes the file.
-    watch: () => () => undefined,
+    // The main window and quick capture both save to it.
+    watch: file.onChange,
     reveal: file.reveal,
   };
 }

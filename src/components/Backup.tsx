@@ -25,9 +25,17 @@ export function Backup({ store }: { store: Store }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [shortcut] = useState(() => window.nexusCapture?.shortcut());
 
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {shortcut !== undefined && (
+        <span>
+          {shortcut
+            ? `Quick capture from any app: ${shortcut}`
+            : "Quick capture is off: another app uses ⌃⇧Space."}
+        </span>
+      )}
       <span>
         {store.reveal
           ? "Saved on this Mac, with daily backups."
