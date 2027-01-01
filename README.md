@@ -13,9 +13,12 @@ npm install   # also installs the git hooks
 
 ## Your data
 
-To-dos are saved on the device you use (the app's local storage), not yet in the
-cloud. Use **Export backup** and **Import** in the sidebar to keep a copy or move
-it to another device.
+The Mac app saves to `~/Library/Application Support/Nexus/nexus-data.json`. A
+copy is kept in `backups/` beside it before the first change of each day (the
+last 30 are kept), and before every import. To restore one, use **Import**.
+
+The web app saves in the browser. Neither syncs yet; **Export backup** and
+**Import** move data between them.
 
 ## Commands
 

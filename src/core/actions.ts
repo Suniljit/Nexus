@@ -287,8 +287,9 @@ function setDone(data: Data, task: Task, done: boolean, action: Action): Task {
 }
 
 /**
- * Put `moved` just before `beforeId` (or last) in one of the two orderings, and
- * renumber that ordering.
+ * Put `moved` just before `beforeId` (or last) in one of the two orderings.
+ * Only the moved task changes, by taking a number between its new neighbours,
+ * so that syncing a drag later means sending one record.
  */
 function reorder(
   tasks: Task[],
@@ -299,11 +300,34 @@ function reorder(
   const order = tasks
     .filter((t) => t.id !== moved.id)
     .sort((a, b) => a[key] - b[key]);
-  const at = order.findIndex((t) => t.id === beforeId);
-  order.splice(at === -1 ? order.length : at, 0, moved);
-  const position = new Map(order.map((t, i) => [t.id, i]));
+  const found = order.findIndex((t) => t.id === beforeId);
+  const at = found === -1 ? order.length : found;
+  const above = order[at - 1]?.[key];
+  const below = order[at]?.[key];
+
+  let position = 0;
+  if (above !== undefined && below !== undefined) {
+    position = (above + below) / 2;
+  } else if (above !== undefined) {
+    position = above + 1;
+  } else if (below !== undefined) {
+    position = below - 1;
+  }
+
+  const fits =
+    (above === undefined || position > above) &&
+    (below === undefined || position < below);
+  if (fits) {
+    return tasks.map((t) =>
+      t.id === moved.id ? { ...moved, [key]: position } : t,
+    );
+  }
+
+  // No number left between the neighbours (rare): space everything out again.
+  order.splice(at, 0, moved);
+  const positions = new Map(order.map((t, i) => [t.id, i]));
   return tasks.map((t) => {
     const task = t.id === moved.id ? moved : t;
-    return { ...task, [key]: position.get(task.id) ?? task[key] };
+    return { ...task, [key]: positions.get(task.id) ?? task[key] };
   });
 }

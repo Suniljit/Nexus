@@ -49,6 +49,35 @@ describe("Today", () => {
     expect(ids(todayView(data, TODAY).day)).toEqual(["c", "a", "b"]);
   });
 
+  test("a drag changes only the task that moved", () => {
+    const data = run(
+      [{ type: "today/move", id: "c", evening: false, beforeId: "b" }],
+      three,
+    );
+    expect(task(data, "a")).toEqual(task(three, "a"));
+    expect(task(data, "b")).toEqual(task(three, "b"));
+  });
+
+  test("the order survives many drags into the same gap", () => {
+    let data = three;
+    for (let i = 0; i < 200; i++) {
+      const [, second, third] = ids(todayView(data, TODAY).day);
+      data = run(
+        [
+          {
+            type: "today/move",
+            id: third ?? "",
+            evening: false,
+            beforeId: second ?? "",
+          },
+        ],
+        data,
+      );
+    }
+    // An even number of swaps puts the last two back.
+    expect(ids(todayView(data, TODAY).day)).toEqual(["a", "b", "c"]);
+  });
+
   test("dragging to This Evening lasts until the next day", () => {
     const data = run(
       [{ type: "today/move", id: "a", evening: true, beforeId: null }],

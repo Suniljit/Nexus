@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { act } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { App } from "@/App";
+import { browserBackend } from "@/data/backend";
 import { createLocalStore } from "@/data/store";
 
 beforeEach(() => {
@@ -19,7 +20,7 @@ function addTodo(title: string) {
 }
 
 test("opens on Today, where to-dos can be added and ticked off", () => {
-  render(<App store={createLocalStore(window.localStorage)} />);
+  render(<App store={createLocalStore(browserBackend(window.localStorage))} />);
   expect(screen.getByRole("heading", { name: "Today" })).toBeDefined();
 
   addTodo("Water plants");
@@ -30,7 +31,7 @@ test("opens on Today, where to-dos can be added and ticked off", () => {
 });
 
 test("a project's to-dos show on the board", async () => {
-  const store = createLocalStore(window.localStorage);
+  const store = createLocalStore(browserBackend(window.localStorage));
   store.dispatch({ type: "project/add", id: "p", name: "Garden" });
   store.dispatch({
     type: "task/add",

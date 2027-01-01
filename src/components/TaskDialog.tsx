@@ -1,5 +1,5 @@
 import { XIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
 import { Select } from "@/components/Select";
 import { Button } from "@/components/ui/button";
@@ -169,6 +169,14 @@ export function TaskDialog({
     }
     onClose();
   }
+
+  // Quitting with the dialog open saves too.
+  useEffect(() => {
+    window.addEventListener("beforeunload", saveAndClose);
+    return () => {
+      window.removeEventListener("beforeunload", saveAndClose);
+    };
+  });
 
   return (
     <Dialog

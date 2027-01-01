@@ -20,7 +20,7 @@ function download(text: string) {
   URL.revokeObjectURL(url);
 }
 
-/** Until cloud sync, the data is only on this device: let it be saved out. */
+/** The data is only on this device: let it be saved out and brought back. */
 export function Backup({ store }: { store: Store }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -28,8 +28,12 @@ export function Backup({ store }: { store: Store }) {
 
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-      <span>Saved on this device only.</span>
-      <div className="flex gap-2">
+      <span>
+        {store.reveal
+          ? "Saved on this Mac, with daily backups."
+          : "Saved in this browser only."}
+      </span>
+      <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
           size="xs"
@@ -48,6 +52,11 @@ export function Backup({ store }: { store: Store }) {
         >
           Import
         </Button>
+        {store.reveal && (
+          <Button variant="outline" size="xs" onClick={store.reveal}>
+            Show data file
+          </Button>
+        )}
       </div>
       <input
         ref={input}
@@ -64,7 +73,7 @@ export function Backup({ store }: { store: Store }) {
       />
       {failed && (
         <span className="text-destructive">
-          That file is not a Nexus backup. Nothing changed.
+          Could not import that file. Nothing changed.
         </span>
       )}
       {pending !== null && (
@@ -78,7 +87,8 @@ export function Backup({ store }: { store: Store }) {
             <DialogTitle>Replace everything?</DialogTitle>
             <DialogDescription>
               Importing replaces all to-dos, projects and columns on this device
-              with the ones in the file.
+              with the ones in the file. A copy of what you have now is kept
+              first.
             </DialogDescription>
             <Button
               variant="destructive"
