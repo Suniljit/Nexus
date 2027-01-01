@@ -20,6 +20,12 @@ last 30 are kept), and before every import. To restore one, use **Import**.
 The web app saves in the browser. Neither syncs yet; **Export backup** and
 **Import** move data between them.
 
+## Quick capture
+
+In the Mac app, press Control Shift Space in any app, type a to-do and press
+Return to send it to the Inbox, or Command Return for Today. Nexus has to be
+running; its window can be closed.
+
 ## Commands
 
 | Command               | What it does                                 |

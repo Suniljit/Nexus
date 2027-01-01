@@ -18,6 +18,19 @@ const checklistItemSchema = z.object({
   done: z.boolean(),
 });
 
+const repeatSchema = z.object({
+  every: z.number().int().min(1).max(999),
+  unit: z.enum(["day", "weekday", "week", "month", "year"]),
+  /** Keep to set dates, or count again from the day it was ticked off. */
+  from: z.enum(["schedule", "completion"]),
+  /** The first date of the series, so that "the 31st" does not drift. */
+  start: day,
+  /** The series date this to-do stands for, even if it was moved since. */
+  on: day,
+  /** Days from that date to the deadline, or null for no deadline. */
+  deadlineAfter: z.number().int().nullable(),
+});
+
 const taskSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -37,6 +50,10 @@ const taskSchema = z.object({
   /** Position in Today, and in a board column. Lower comes first. */
   todayOrder: z.number(),
   boardOrder: z.number(),
+  // Added after version 1 shipped: the defaults let older files still open.
+  repeat: repeatSchema.nullable().default(null),
+  /** The to-do that ticking this repeating one off created. */
+  nextId: z.string().nullable().default(null),
 });
 
 const projectSchema = z.object({
@@ -57,6 +74,7 @@ export const dataSchema = z.object({
 });
 
 export type When = z.infer<typeof whenSchema>;
+export type Repeat = z.infer<typeof repeatSchema>;
 export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type Project = z.infer<typeof projectSchema>;

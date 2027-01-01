@@ -27,6 +27,7 @@ function fakeFile(contents: string | null = null) {
       return reason;
     },
     reveal: () => undefined,
+    onChange: () => () => undefined,
   };
   return file;
 }

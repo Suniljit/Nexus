@@ -1,8 +1,9 @@
 // Every change to the data is an action: plain, serialisable, and carrying its
 // own ids and time. That lets a server replay the same changes with the same
 // rules when cloud sync arrives.
-import type { Day } from "./dates";
-import type { Data, Task, When } from "./model";
+import { addDays, type Day } from "./dates";
+import type { Data, Repeat, Task, When } from "./model";
+import { nextDate, startRepeat, type RepeatRule } from "./repeat";
 
 export type TaskPatch = Partial<
   Pick<
@@ -16,7 +17,7 @@ export type TaskPatch = Partial<
     | "tags"
     | "checklist"
   >
->;
+> & { repeat?: RepeatRule | null };
 
 export type Change =
   | { type: "task/add"; id: string; title: string; patch?: TaskPatch }
@@ -49,6 +50,12 @@ export type Action = Change & { at: string; today: Day };
 
 /** Returns the next data. An action that makes no sense returns `data` as is. */
 export function reduce(data: Data, action: Action): Data {
+  const next = apply(data, action);
+  if (next === data || !("id" in action)) return next;
+  return followRepeat(data, next, action);
+}
+
+function apply(data: Data, action: Action): Data {
   switch (action.type) {
     case "task/add": {
       const title = action.title.trim();
@@ -70,6 +77,8 @@ export function reduce(data: Data, action: Action): Data {
         updatedAt: action.at,
         todayOrder: order,
         boardOrder: order,
+        repeat: null,
+        nextId: null,
       };
       return {
         ...data,
@@ -243,10 +252,14 @@ function applyPatch(
   patch: TaskPatch,
   action: Action,
 ): Task {
-  let next: Task = { ...task, ...patch, updatedAt: action.at };
+  const { repeat, ...fields } = patch;
+  let next: Task = { ...task, ...fields, updatedAt: action.at };
   if (patch.title !== undefined) next.title = patch.title.trim() || task.title;
   // A newly planned task joins the bottom of Today.
   if (patch.when !== undefined) next.todayOrder = nextOrder(data.tasks);
+  if (repeat !== undefined) {
+    next.repeat = repeat && startRepeat(repeat, next, action.today);
+  }
 
   const project = data.projects.find((p) => p.id === next.projectId);
   if (!project) return { ...next, projectId: null, columnId: null };
@@ -283,6 +296,80 @@ function setDone(data: Data, task: Task, done: boolean, action: Action): Task {
     completedAt: done ? action.at : null,
     completedOn: done ? action.today : null,
     updatedAt: action.at,
+  };
+}
+
+/**
+ * Ticking off a repeating to-do, by any route, creates the next one. Unticking
+ * it takes that one away again, unless it has been changed since.
+ */
+function followRepeat(
+  before: Data,
+  data: Data,
+  action: Action & { id: string },
+): Data {
+  const was = before.tasks.find((t) => t.id === action.id);
+  const task = data.tasks.find((t) => t.id === action.id);
+  if (!was || !task) return data;
+  const done = task.completedAt !== null;
+  if (done === (was.completedAt !== null)) return data;
+  const next = data.tasks.find((t) => t.id === task.nextId);
+
+  if (done) {
+    if (!task.repeat || next) return data;
+    const copy = nextCopy(data, task, task.repeat, action);
+    const marked = mapTask(data, task.id, (t) => ({ ...t, nextId: copy.id }));
+    return { ...marked, tasks: [...marked.tasks, copy] };
+  }
+
+  const untouched =
+    next?.completedAt === null && next.updatedAt === next.createdAt;
+  if (!untouched) return data;
+  const unmarked = mapTask(data, task.id, (t) => ({ ...t, nextId: null }));
+  return { ...unmarked, tasks: unmarked.tasks.filter((t) => t !== next) };
+}
+
+function nextCopy(
+  data: Data,
+  task: Task,
+  repeat: Repeat,
+  action: Action,
+): Task {
+  const date = nextDate(repeat, action.today);
+  const deadline =
+    repeat.deadlineAfter === null ? null : addDays(date, repeat.deadlineAfter);
+  // A to-do that only ever had a deadline keeps to deadlines.
+  const when: When =
+    task.when.kind !== "date" && deadline !== null
+      ? task.when.kind === "someday"
+        ? { kind: "anytime" }
+        : task.when
+      : {
+          kind: "date",
+          date,
+          evening: task.when.kind === "date" && task.when.evening,
+        };
+  const order = nextOrder(data.tasks);
+  return {
+    ...task,
+    // Made from the action alone, so that replaying it gives the same to-do.
+    id: `${task.id.split("@")[0] ?? task.id}@${action.at}`,
+    when,
+    deadline,
+    columnId: task.projectId === null ? null : openColumnId(data),
+    checklist: task.checklist.map((item) => ({ ...item, done: false })),
+    completedAt: null,
+    completedOn: null,
+    createdAt: action.at,
+    updatedAt: action.at,
+    todayOrder: order,
+    boardOrder: order,
+    repeat: {
+      ...repeat,
+      on: date,
+      start: repeat.from === "completion" ? date : repeat.start,
+    },
+    nextId: null,
   };
 }
 
