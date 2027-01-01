@@ -11,6 +11,12 @@ Needs Node 24.15 or later (see `.nvmrc`).
 npm install   # also installs the git hooks
 ```
 
+## Your data
+
+To-dos are saved on the device you use (the app's local storage), not yet in the
+cloud. Use **Export backup** and **Import** in the sidebar to keep a copy or move
+it to another device.
+
 ## Commands
 
 | Command               | What it does                                 |
@@ -26,6 +32,8 @@ npm install   # also installs the git hooks
 | Folder      | Contents                             |
 | ----------- | ------------------------------------ |
 | `src/`      | Web app (React, Tailwind, shadcn/ui) |
+| `src/core/` | Data model and rules, no React       |
+| `src/data/` | Where data is saved                  |
 | `electron/` | Mac app shell                        |
 | `worker/`   | Cloudflare Worker (the API)          |
 
