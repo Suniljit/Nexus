@@ -1,0 +1,18 @@
+appId: com.suniljit.nexus
+productName: Nexus
+directories:
+  output: release
+files:
+  - dist/**
+  - dist-electron/**
+  - package.json
+  # Everything the app needs is bundled into dist/ by Vite.
+  - "!node_modules/**"
+mac:
+  category: public.app-category.productivity
+  # Ad-hoc signature: free, no Apple developer account.
+  identity: "-"
+  hardenedRuntime: false
+  target:
+    - target: zip
+      arch: arm64

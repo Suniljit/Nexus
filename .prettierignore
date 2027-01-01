@@ -1,0 +1,7 @@
+package-lock.json
+dist/
+dist-electron/
+dist-worker/
+release/
+coverage/
+.wrangler/

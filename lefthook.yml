@@ -1,0 +1,22 @@
+# Installed by `npm install` (the "prepare" script).
+assert_lefthook_installed: true
+
+pre-commit:
+  piped: true
+  jobs:
+    - name: format
+      run: npx --no-install prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: "*.{js,mjs,cjs,ts,tsx}"
+      run: npx --no-install eslint --fix --max-warnings 0 {staged_files}
+      stage_fixed: true
+    - name: secrets
+      run: npx --no-install secretlint --no-glob {staged_files}
+
+pre-push:
+  jobs:
+    - name: types
+      run: npm run typecheck
+    - name: tests
+      run: npm test
