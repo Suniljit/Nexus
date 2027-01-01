@@ -3,6 +3,7 @@
 import { reduce, type Change } from "@/core/actions";
 import { toDay } from "@/core/dates";
 import { dataSchema, emptyData, type Data } from "@/core/model";
+import type { Backend } from "./backend";
 
 export interface Snapshot {
   data: Data;
@@ -17,9 +18,9 @@ export interface Store {
   exportJson: () => string;
   /** Replaces everything. Returns false if the text is not a Nexus backup. */
   importJson: (json: string) => boolean;
+  /** Show the data file and its backups, where there is one. */
+  reveal?: () => void;
 }
-
-export const STORAGE_KEY = "nexus.data";
 
 function parse(json: string): Data | null {
   try {
@@ -30,22 +31,35 @@ function parse(json: string): Data | null {
   }
 }
 
-/** Keeps the data on this device, in the browser's storage. */
-export function createLocalStore(storage: Storage): Store {
+/** Keeps the data on this device. */
+export function createLocalStore(backend: Backend): Store {
   const listeners = new Set<() => void>();
+  let unwatch: (() => void) | undefined;
+  // Set when saved data exists that we could neither read nor set aside.
+  // Nothing may be written then, or it would be lost.
+  let locked = false;
 
   function load(): Snapshot {
-    const json = storage.getItem(STORAGE_KEY);
-    if (json === null) return { data: emptyData(), problem: null };
-    const data = parse(json);
-    if (data) return { data, problem: null };
-    // Never overwrite data we cannot read: set it aside first.
-    const backup = `${STORAGE_KEY}.unreadable.${new Date().toISOString()}`;
-    storage.setItem(backup, json);
-    return {
-      data: emptyData(),
-      problem: `Saved data could not be read. A copy was kept under "${backup}".`,
-    };
+    locked = false;
+    try {
+      const json = backend.read();
+      if (json === null) return { data: emptyData(), problem: null };
+      const data = parse(json);
+      if (data) return { data, problem: null };
+      // Never overwrite data we cannot read: set it aside first.
+      const kept = backend.keep("unreadable");
+      return {
+        data: emptyData(),
+        problem: `Saved data could not be read. A copy was kept at "${kept}".`,
+      };
+    } catch {
+      locked = true;
+      return {
+        data: emptyData(),
+        problem:
+          "Saved data could not be opened, so changes are switched off to protect it. Restart Nexus to try again.",
+      };
+    }
   }
 
   let snapshot = load();
@@ -58,31 +72,31 @@ export function createLocalStore(storage: Storage): Store {
   function save(data: Data) {
     let problem: string | null = null;
     try {
-      storage.setItem(STORAGE_KEY, JSON.stringify(data));
+      backend.write(JSON.stringify(data));
     } catch {
       problem = "Could not save. Export a backup before closing Nexus.";
     }
     publish({ data, problem });
   }
 
-  // Another window of the app saved: pick up its changes.
-  function onStorage(event: StorageEvent) {
-    if (event.key === STORAGE_KEY) publish(load());
-  }
-
   return {
     getSnapshot: () => snapshot,
     subscribe(listener) {
-      if (listeners.size === 0) window.addEventListener("storage", onStorage);
+      // Another window of the app saved: pick up its changes.
+      unwatch ??= backend.watch(() => {
+        publish(load());
+      });
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
         if (listeners.size === 0) {
-          window.removeEventListener("storage", onStorage);
+          unwatch?.();
+          unwatch = undefined;
         }
       };
     },
     dispatch(change) {
+      if (locked) return;
       const now = new Date();
       const data = reduce(snapshot.data, {
         ...change,
@@ -94,8 +108,15 @@ export function createLocalStore(storage: Storage): Store {
     exportJson: () => JSON.stringify(snapshot.data, null, 2),
     importJson(json) {
       const data = parse(json);
-      if (data) save(data);
-      return data !== null;
+      if (!data || locked) return false;
+      try {
+        if (backend.read() !== null) backend.keep("before-import");
+      } catch {
+        return false;
+      }
+      save(data);
+      return true;
     },
+    ...(backend.reveal ? { reveal: backend.reveal } : {}),
   };
 }

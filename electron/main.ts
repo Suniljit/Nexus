@@ -1,7 +1,8 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { app, BrowserWindow, net, protocol, shell } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, shell } from "electron";
 import { resolveAppPath } from "./app-path.js";
+import { createDataFile, type DataFile } from "./data-file.js";
 
 const APP_URL = "app://nexus/";
 const webRoot = path.join(import.meta.dirname, "..", "dist");
@@ -15,6 +16,39 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+function handleData(data: DataFile, operation: unknown, argument: unknown) {
+  switch (operation) {
+    case "read":
+      return data.read();
+    case "write":
+      if (typeof argument !== "string") break;
+      data.write(argument);
+      return null;
+    case "keep":
+      if (argument !== "unreadable" && argument !== "before-import") break;
+      return data.keep(argument);
+    case "reveal":
+      shell.showItemInFolder(data.path);
+      return null;
+  }
+  throw new Error("Unknown data request");
+}
+
+function serveData(): void {
+  // In the user's Application Support folder on a Mac.
+  const data = createDataFile(app.getPath("userData"));
+  ipcMain.on("nexus:data", (event, operation, argument) => {
+    try {
+      if (!event.senderFrame?.url.startsWith(APP_URL)) {
+        throw new Error("Refused");
+      }
+      event.returnValue = { value: handleData(data, operation, argument) };
+    } catch (error) {
+      event.returnValue = { error: String(error) };
+    }
+  });
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1100,
@@ -22,7 +56,11 @@ function createWindow(): void {
     minWidth: 600,
     minHeight: 400,
     show: !smokeTest,
-    webPreferences: { sandbox: true, contextIsolation: true },
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      preload: path.join(import.meta.dirname, "preload.cjs"),
+    },
   });
 
   // Links open in the default browser; the app window never leaves the app.
@@ -48,7 +86,9 @@ async function runSmokeTest(window: BrowserWindow): Promise<void> {
     await window.webContents.executeJavaScript(`
       new Promise((resolve) => {
         const check = () =>
-          document.querySelector("h1") ? resolve() : setTimeout(check, 50);
+          window.nexusFile && document.querySelector("h1")
+            ? resolve()
+            : setTimeout(check, 50);
         check();
       })
     `);
@@ -61,20 +101,32 @@ async function runSmokeTest(window: BrowserWindow): Promise<void> {
   }
 }
 
-void app.whenReady().then(() => {
-  protocol.handle("app", (request) => {
-    const file = resolveAppPath(webRoot, request.url);
-    if (!file) return new Response("Not found", { status: 404 });
-    return net.fetch(pathToFileURL(file).toString());
+// Two copies of the app would overwrite each other's changes.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
   });
 
-  createWindow();
+  void app.whenReady().then(() => {
+    protocol.handle("app", (request) => {
+      const file = resolveAppPath(webRoot, request.url);
+      if (!file) return new Response("Not found", { status: 404 });
+      return net.fetch(pathToFileURL(file).toString());
+    });
 
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    serveData();
+    createWindow();
+
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
   });
-});
 
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+}
