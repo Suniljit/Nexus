@@ -1,7 +1,7 @@
 // Every list in the app is a view over the same task records.
 import { isEvening } from "./actions";
 import type { Day } from "./dates";
-import type { Data, Task } from "./model";
+import type { Activity, Data, Task } from "./model";
 
 const isOpen = (task: Task) => task.completedAt === null;
 
@@ -93,4 +93,33 @@ export function boardView(data: Data, projectId: string | null) {
     column,
     cards: cards.filter((t) => t.columnId === column.id),
   }));
+}
+
+/** Open to-dos filed straight under an area, not under one of its projects. */
+export function areaView(data: Data, areaId: string): Task[] {
+  return data.tasks
+    .filter((t) => t.areaId === areaId && isOpen(t))
+    .sort(byCreated);
+}
+
+/** Areas with their projects, after the projects that have no area. */
+export function projectTree(data: Data) {
+  return {
+    loose: data.projects.filter((p) => p.areaId === null),
+    areas: data.areas.map((area) => ({
+      area,
+      projects: data.projects.filter((p) => p.areaId === area.id),
+    })),
+  };
+}
+
+/** History by day, newest first. */
+export function activityView(data: Data) {
+  const days = new Map<Day, Activity[]>();
+  for (const entry of [...data.activity].reverse()) {
+    days.set(entry.day, [...(days.get(entry.day) ?? []), entry]);
+  }
+  return [...days]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([day, entries]) => ({ day, entries }));
 }

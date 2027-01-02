@@ -2,7 +2,7 @@
 // own ids and time. That lets a server replay the same changes with the same
 // rules when cloud sync arrives.
 import { addDays, type Day } from "./dates";
-import type { Data, Repeat, Task, When } from "./model";
+import type { Activity, Data, Repeat, Task, When } from "./model";
 import { nextDate, startRepeat, type RepeatRule } from "./repeat";
 
 export type TaskPatch = Partial<
@@ -11,6 +11,7 @@ export type TaskPatch = Partial<
     | "title"
     | "notes"
     | "projectId"
+    | "areaId"
     | "columnId"
     | "when"
     | "deadline"
@@ -41,6 +42,10 @@ export type Change =
   | { type: "project/add"; id: string; name: string }
   | { type: "project/rename"; id: string; name: string }
   | { type: "project/delete"; id: string }
+  | { type: "project/file"; id: string; areaId: string | null }
+  | { type: "area/add"; id: string; name: string }
+  | { type: "area/rename"; id: string; name: string }
+  | { type: "area/delete"; id: string }
   | { type: "column/add"; id: string; name: string }
   | { type: "column/rename"; id: string; name: string }
   | { type: "column/shift"; id: string; by: -1 | 1 }
@@ -52,7 +57,7 @@ export type Action = Change & { at: string; today: Day };
 export function reduce(data: Data, action: Action): Data {
   const next = apply(data, action);
   if (next === data || !("id" in action)) return next;
-  return followRepeat(data, next, action);
+  return record(data, followRepeat(data, next, action), action);
 }
 
 function apply(data: Data, action: Action): Data {
@@ -66,6 +71,7 @@ function apply(data: Data, action: Action): Data {
         title,
         notes: "",
         projectId: null,
+        areaId: null,
         columnId: null,
         when: { kind: "inbox" },
         deadline: null,
@@ -144,7 +150,7 @@ function apply(data: Data, action: Action): Data {
         ...data,
         projects: [
           ...data.projects,
-          { id: action.id, name, createdAt: action.at },
+          { id: action.id, name, createdAt: action.at, areaId: null },
         ],
       };
     }
@@ -165,7 +171,52 @@ function apply(data: Data, action: Action): Data {
         projects: data.projects.filter((p) => p.id !== action.id),
         tasks: data.tasks.map((t) =>
           t.projectId === action.id
-            ? { ...t, projectId: null, columnId: null, updatedAt: action.at }
+            ? {
+                ...t,
+                projectId: null,
+                columnId: null,
+                areaId:
+                  data.projects.find((p) => p.id === action.id)?.areaId ?? null,
+                updatedAt: action.at,
+              }
+            : t,
+        ),
+      };
+    case "project/file": {
+      const known = data.areas.some((a) => a.id === action.areaId);
+      if (action.areaId !== null && !known) return data;
+      return {
+        ...data,
+        projects: data.projects.map((p) =>
+          p.id === action.id ? { ...p, areaId: action.areaId } : p,
+        ),
+      };
+    }
+    case "area/add": {
+      const name = action.name.trim();
+      if (!name || data.areas.some((a) => a.id === action.id)) return data;
+      const area = { id: action.id, name, createdAt: action.at };
+      return { ...data, areas: [...data.areas, area] };
+    }
+    case "area/rename": {
+      const name = action.name.trim();
+      if (!name) return data;
+      return {
+        ...data,
+        areas: data.areas.map((a) => (a.id === action.id ? { ...a, name } : a)),
+      };
+    }
+    case "area/delete":
+      // Projects and to-dos survive: they only stop belonging to the area.
+      return {
+        ...data,
+        areas: data.areas.filter((a) => a.id !== action.id),
+        projects: data.projects.map((p) =>
+          p.areaId === action.id ? { ...p, areaId: null } : p,
+        ),
+        tasks: data.tasks.map((t) =>
+          t.areaId === action.id
+            ? { ...t, areaId: null, updatedAt: action.at }
             : t,
         ),
       };
@@ -220,6 +271,66 @@ function apply(data: Data, action: Action): Data {
   }
 }
 
+/** The oldest entries are dropped beyond this, to keep the file small. */
+export const ACTIVITY_KEPT = 5000;
+
+/** Notes what an action did to its to-do, for stand-ups and reviews. */
+function record(
+  before: Data,
+  data: Data,
+  action: Action & { id: string },
+): Data {
+  const was = before.tasks.find((t) => t.id === action.id);
+  const task = data.tasks.find((t) => t.id === action.id);
+  const subject = task ?? was;
+  if (!subject) return data;
+
+  const events: [Activity["kind"], string][] = [];
+  if (!was) {
+    events.push(["added", ""]);
+  } else if (!task) {
+    events.push(["deleted", ""]);
+  } else {
+    const done = task.completedAt !== null;
+    if (done !== (was.completedAt !== null)) {
+      events.push([done ? "completed" : "reopened", ""]);
+    } else if (was.columnId !== null && task.columnId !== was.columnId) {
+      const column = data.columns.find((c) => c.id === task.columnId);
+      if (column) events.push(["moved", column.name]);
+    }
+    // Only a choice counts, not the side effect of filing it in a project.
+    const chosen =
+      action.type === "today/move" ||
+      (action.type === "task/update" && action.patch.when !== undefined);
+    if (chosen && plan(task.when) !== plan(was.when)) {
+      events.push(["scheduled", plan(task.when)]);
+    }
+    if (task.deadline !== was.deadline) {
+      events.push(["deadline", task.deadline ?? ""]);
+    }
+  }
+  if (events.length === 0) return data;
+
+  const entries = events.map(([kind, detail]) => ({
+    at: action.at,
+    day: action.today,
+    kind,
+    taskId: subject.id,
+    title: subject.title,
+    projectId: subject.projectId,
+    detail,
+  }));
+  return {
+    ...data,
+    activity: [...data.activity, ...entries].slice(-ACTIVITY_KEPT),
+  };
+}
+
+/** The day a to-do is planned for, or the list it waits in. */
+function plan(when: When): string {
+  return when.kind === "date" ? when.date : when.kind;
+}
+
 /** In This Evening only on the day it was planned for. */
 export function isEvening(task: Task, today: Day): boolean {
   return (
@@ -262,7 +373,19 @@ function applyPatch(
   }
 
   const project = data.projects.find((p) => p.id === next.projectId);
-  if (!project) return { ...next, projectId: null, columnId: null };
+  if (!project) {
+    const area = data.areas.find((a) => a.id === next.areaId);
+    // Filing an Inbox task under an area takes it out of the Inbox.
+    if (area && next.when.kind === "inbox") next.when = { kind: "anytime" };
+    return {
+      ...next,
+      projectId: null,
+      columnId: null,
+      areaId: area?.id ?? null,
+    };
+  }
+  // A to-do in a project belongs to the project's area, not to one of its own.
+  next.areaId = null;
 
   // Filing an Inbox task under a project takes it out of the Inbox.
   if (next.when.kind === "inbox") next.when = { kind: "anytime" };

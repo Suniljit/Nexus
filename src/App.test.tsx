@@ -12,6 +12,20 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+// jsdom has neither, and the command palette's list uses both.
+globalThis.ResizeObserver = class {
+  observe() {
+    return undefined;
+  }
+  unobserve() {
+    return undefined;
+  }
+  disconnect() {
+    return undefined;
+  }
+};
+Element.prototype.scrollIntoView = () => undefined;
+
 function addTodo(title: string) {
   fireEvent.click(screen.getByRole("button", { name: "+ New to-do" }));
   const input = screen.getByRole("textbox", { name: "New to-do" });
@@ -48,4 +62,33 @@ test("a project's to-dos show on the board", async () => {
 
   const backlog = screen.getByRole("region", { name: "Backlog" });
   expect(backlog.textContent).toContain("Buy soil");
+});
+
+test("Command K finds lists and adds to-dos", () => {
+  const store = createLocalStore(browserBackend(window.localStorage));
+  render(<App store={store} />);
+
+  fireEvent.keyDown(window, { key: "k", metaKey: true });
+  const input = screen.getByRole("combobox");
+  fireEvent.change(input, { target: { value: "Call the bank" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(store.getSnapshot().data.tasks.map((t) => t.title)).toEqual([
+    "Call the bank",
+  ]);
+});
+
+test("a typed date in the to-do editor plans it", () => {
+  const store = createLocalStore(browserBackend(window.localStorage));
+  store.dispatch({ type: "task/add", id: "a", title: "Book dentist" });
+  window.location.hash = "#/inbox";
+  render(<App store={store} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Book dentist" }));
+  const box = screen.getByRole("textbox", { name: "Type when" });
+  fireEvent.change(box, { target: { value: "tomorrow" } });
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+  expect(store.getSnapshot().data.tasks[0]?.when.kind).toBe("date");
 });

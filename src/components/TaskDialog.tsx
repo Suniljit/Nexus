@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RepeatFields } from "@/components/RepeatFields";
 import { Select } from "@/components/Select";
+import { TypedDate } from "@/components/TypedDate";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -13,19 +14,27 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { isEvening, reduce, type TaskPatch } from "@/core/actions";
+import { reduce, type TaskPatch } from "@/core/actions";
 import { addDays, formatShort, type Day } from "@/core/dates";
 import type { ChecklistItem, Task, When } from "@/core/model";
+import { parseDate, parseWhen } from "@/core/parse-date";
 import { nextDate } from "@/core/repeat";
 import { useNexus } from "@/hooks/use-nexus";
 import { draftOf, ruleOf } from "@/lib/repeat-draft";
 
 type Choice = "inbox" | "today" | "evening" | "date" | "anytime" | "someday";
 
-function choiceOf(task: Task, today: Day): Choice {
+function choiceOf(task: Pick<Task, "when">, today: Day): Choice {
   if (task.when.kind !== "date") return task.when.kind;
   if (task.when.date > today) return "date";
-  return isEvening(task, today) ? "evening" : "today";
+  return task.when.evening && task.when.date === today ? "evening" : "today";
+}
+
+const LISTS = { inbox: "Inbox", anytime: "Anytime", someday: "Someday" };
+
+function describeWhen(when: When, today: Day): string {
+  if (when.kind !== "date") return LISTS[when.kind];
+  return when.evening ? "This Evening" : formatShort(when.date, today);
 }
 
 function parseTags(text: string): string[] {
@@ -113,14 +122,26 @@ export function TaskDialog({
   const { data, today, dispatch } = useNexus();
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes);
-  const [choice, setChoice] = useState(() => choiceOf(task, today));
-  const [date, setDate] = useState(() =>
+  const [picked, setChoice] = useState(() => choiceOf(task, today));
+  const [pickedDate, setDate] = useState(() =>
     task.when.kind === "date" && task.when.date > today
       ? task.when.date
       : addDays(today, 1),
   );
-  const [deadline, setDeadline] = useState(task.deadline ?? "");
+  const [pickedDeadline, setDeadline] = useState(task.deadline ?? "");
+  // Words in a typed box win over the pickers for as long as they make sense.
+  const [whenText, setWhenText] = useState("");
+  const [deadlineText, setDeadlineText] = useState("");
+  const typedWhen = parseWhen(whenText, today);
+  const typedDeadline = parseDate(deadlineText, today);
+  const choice = typedWhen ? choiceOf({ when: typedWhen }, today) : picked;
+  const date =
+    typedWhen?.kind === "date" && typedWhen.date > today
+      ? typedWhen.date
+      : pickedDate;
+  const deadline = typedDeadline ?? pickedDeadline;
   const [projectId, setProjectId] = useState(task.projectId ?? "");
+  const [areaId, setAreaId] = useState(task.areaId ?? "");
   const [columnId, setColumnId] = useState(task.columnId);
   const [tags, setTags] = useState(task.tags.join(", "));
   const [checklist, setChecklist] = useState(task.checklist);
@@ -179,6 +200,7 @@ export function TaskDialog({
     if ((projectId || null) !== task.projectId) {
       patch.projectId = projectId || null;
     }
+    if ((areaId || null) !== task.areaId) patch.areaId = areaId || null;
     // Sending the rule again restarts the series at the new date.
     if (ruleChanged || (moveSeries && datesChanged(patch))) {
       patch.repeat = rule;
@@ -251,10 +273,15 @@ export function TaskDialog({
               <Select
                 value={choice}
                 onChange={(event) => {
+                  setWhenText("");
+                  setDate(date);
                   setChoice(event.target.value as Choice);
                 }}
               >
-                <option value="inbox" disabled={projectId !== ""}>
+                <option
+                  value="inbox"
+                  disabled={projectId !== "" || areaId !== ""}
+                >
                   Inbox
                 </option>
                 <option value="today">Today</option>
@@ -272,6 +299,8 @@ export function TaskDialog({
                   min={addDays(today, 1)}
                   value={date}
                   onChange={(event) => {
+                    setWhenText("");
+                    setChoice("date");
                     setDate(event.target.value);
                   }}
                 />
@@ -279,14 +308,28 @@ export function TaskDialog({
             ) : (
               <span />
             )}
+            <TypedDate
+              label="Type when"
+              text={whenText}
+              read={typedWhen && describeWhen(typedWhen, today)}
+              onChange={setWhenText}
+            />
+            <span />
             <label className="flex flex-col gap-1">
               Deadline
               <Input
                 type="date"
                 value={deadline}
                 onChange={(event) => {
+                  setDeadlineText("");
                   setDeadline(event.target.value);
                 }}
+              />
+              <TypedDate
+                label="Type deadline"
+                text={deadlineText}
+                read={typedDeadline && formatShort(typedDeadline, today)}
+                onChange={setDeadlineText}
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -300,21 +343,34 @@ export function TaskDialog({
               />
             </label>
             <label className="flex flex-col gap-1">
-              Project
+              Project or area
               <Select
-                value={projectId}
+                value={projectId ? `p:${projectId}` : areaId && `a:${areaId}`}
                 onChange={(event) => {
-                  const next = event.target.value;
-                  setProjectId(next);
-                  if (next && choice === "inbox") setChoice("anytime");
+                  const [kind, id = ""] = event.target.value.split(":");
+                  setProjectId(kind === "p" ? id : "");
+                  setAreaId(kind === "a" ? id : "");
+                  if (id && choice === "inbox") {
+                    setWhenText("");
+                    setChoice("anytime");
+                  }
                 }}
               >
                 <option value="">None</option>
                 {data.projects.map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <option key={p.id} value={`p:${p.id}`}>
                     {p.name}
                   </option>
                 ))}
+                {data.areas.length > 0 && (
+                  <optgroup label="Areas">
+                    {data.areas.map((a) => (
+                      <option key={a.id} value={`a:${a.id}`}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </Select>
             </label>
             {projectId && task.columnId && (

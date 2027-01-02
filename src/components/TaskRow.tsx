@@ -46,7 +46,9 @@ function details(task: Task, today: Day): ReactNode[] {
 export function TaskRow({ task, handle }: { task: Task; handle?: ReactNode }) {
   const { data, today, dispatch, openTask } = useNexus();
   const project = data.projects.find((p) => p.id === task.projectId);
+  const area = data.areas.find((a) => a.id === task.areaId);
   const done = task.completedAt !== null;
+  const home = project?.name ?? area?.name;
 
   return (
     <div
@@ -77,10 +79,8 @@ export function TaskRow({ task, handle }: { task: Task; handle?: ReactNode }) {
         <span className={cn("block break-words", done && "line-through")}>
           {task.title}
         </span>
-        {project && (
-          <span className="block text-xs text-muted-foreground">
-            {project.name}
-          </span>
+        {home && (
+          <span className="block text-xs text-muted-foreground">{home}</span>
         )}
       </button>
       <span className="flex shrink-0 flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
