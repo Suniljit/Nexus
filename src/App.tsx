@@ -1,5 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
+import { ActivityView } from "@/components/ActivityView";
+import { AreaView } from "@/components/AreaView";
 import { BoardView } from "@/components/BoardView";
+import { CommandPalette } from "@/components/CommandPalette";
 import {
   AnytimeView,
   InboxView,
@@ -35,6 +38,10 @@ function Screen({ view, id }: { view: View; id: string | null }) {
       return <BoardView projectId={id} />;
     case "project":
       return <ProjectView key={id} id={id} />;
+    case "area":
+      return <AreaView key={id} id={id} />;
+    case "activity":
+      return <ActivityView />;
   }
 }
 
@@ -46,6 +53,7 @@ export function App({ store }: { store: Store }) {
   const today = useToday();
   const { view, id } = useRoute();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
   const open = data.tasks.find((t) => t.id === openId);
 
   return (
@@ -53,7 +61,14 @@ export function App({ store }: { store: Store }) {
       value={{ data, today, dispatch: store.dispatch, openTask: setOpenId }}
     >
       <div className="flex min-h-svh flex-col text-sm md:h-svh md:flex-row">
-        <Sidebar store={store} view={view} id={id} />
+        <Sidebar
+          store={store}
+          view={view}
+          id={id}
+          onSearch={() => {
+            setSearching(true);
+          }}
+        />
         <main className="min-w-0 flex-1 overflow-y-auto p-6 md:p-10">
           {problem && (
             <p role="alert" className="mb-4 text-destructive">
@@ -65,6 +80,11 @@ export function App({ store }: { store: Store }) {
           </div>
         </main>
       </div>
+      <CommandPalette
+        store={store}
+        open={searching}
+        onOpenChange={setSearching}
+      />
       {open && (
         <TaskDialog
           key={open.id}

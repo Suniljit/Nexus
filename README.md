@@ -19,7 +19,15 @@ copy is kept in `backups/` beside it before the first change of each day (the
 last 30 are kept), and before every import. To restore one, use **Import**.
 
 The web app saves in the browser. Neither syncs yet; **Export backup** and
-**Import** move data between them.
+**Import** move data between them. **Export Markdown** writes a readable copy,
+which cannot be imported.
+
+## Finding things
+
+Command K (Control K in a browser on other systems) searches to-dos, jumps to a
+list, project or area, and adds a to-do. The When and Deadline boxes also take
+words such as `tomorrow`, `fri`, `next week`, `12 jan` or `in 3 days`; `12/1` is
+12 January.
 
 ## Quick capture
 

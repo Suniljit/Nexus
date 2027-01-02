@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AddItem } from "@/components/AddItem";
 import { NameDialog } from "@/components/NameDialog";
+import { Select } from "@/components/Select";
 import { TaskRow } from "@/components/TaskRow";
 import { Button } from "@/components/ui/button";
 import type { TaskPatch } from "@/core/actions";
@@ -114,6 +115,7 @@ export function LogbookView() {
 export function ProjectView({ id }: { id: string | null }) {
   const { data, dispatch } = useNexus();
   const [editing, setEditing] = useState(false);
+  const [areaId, setAreaId] = useState("");
   const add = useAddTask({ projectId: id });
   const project = data.projects.find((p) => p.id === id);
   if (!project) {
@@ -131,6 +133,7 @@ export function ProjectView({ id }: { id: string | null }) {
             variant="outline"
             size="sm"
             onClick={() => {
+              setAreaId(project.areaId ?? "");
               setEditing(true);
             }}
           >
@@ -150,12 +153,38 @@ export function ProjectView({ id }: { id: string | null }) {
           }}
           onRename={(name) => {
             dispatch({ type: "project/rename", id: project.id, name });
+            if ((areaId || null) !== project.areaId) {
+              dispatch({
+                type: "project/file",
+                id: project.id,
+                areaId: areaId || null,
+              });
+            }
           }}
           onDelete={() => {
             dispatch({ type: "project/delete", id: project.id });
             window.location.hash = "#/today";
           }}
-        />
+        >
+          {data.areas.length > 0 && (
+            <label className="flex flex-col gap-1 font-medium">
+              Area
+              <Select
+                value={areaId}
+                onChange={(event) => {
+                  setAreaId(event.target.value);
+                }}
+              >
+                <option value="">None</option>
+                {data.areas.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+        </NameDialog>
       )}
     </div>
   );

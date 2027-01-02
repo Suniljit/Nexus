@@ -54,12 +54,43 @@ const taskSchema = z.object({
   repeat: repeatSchema.nullable().default(null),
   /** The to-do that ticking this repeating one off created. */
   nextId: z.string().nullable().default(null),
+  /** The area it sits in directly. Always null while it is in a project. */
+  areaId: z.string().nullable().default(null),
 });
 
 const projectSchema = z.object({
   id: z.string(),
   name: z.string(),
   createdAt: z.string(),
+  areaId: z.string().nullable().default(null),
+});
+
+/** A part of life or work that projects and loose to-dos belong to. */
+const areaSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.string(),
+});
+
+const activitySchema = z.object({
+  at: z.string(),
+  /** The local day it happened on. */
+  day,
+  kind: z.enum([
+    "added",
+    "completed",
+    "reopened",
+    "moved",
+    "scheduled",
+    "deadline",
+    "deleted",
+  ]),
+  taskId: z.string(),
+  /** The title at the time, so that deleted to-dos can still be named. */
+  title: z.string(),
+  projectId: z.string().nullable(),
+  /** The column, plan or date it changed to, in words. */
+  detail: z.string(),
 });
 
 const columnSchema = z.object({ id: z.string(), name: z.string() });
@@ -71,6 +102,9 @@ export const dataSchema = z.object({
   /** The column that means "finished": moving a card there ticks it off. */
   doneColumnId: z.string(),
   tasks: z.array(taskSchema),
+  areas: z.array(areaSchema).default([]),
+  /** What happened to to-dos, oldest first. */
+  activity: z.array(activitySchema).default([]),
 });
 
 export type When = z.infer<typeof whenSchema>;
@@ -78,6 +112,8 @@ export type Repeat = z.infer<typeof repeatSchema>;
 export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type Project = z.infer<typeof projectSchema>;
+export type Area = z.infer<typeof areaSchema>;
+export type Activity = z.infer<typeof activitySchema>;
 export type Column = z.infer<typeof columnSchema>;
 export type Data = z.infer<typeof dataSchema>;
 
@@ -94,5 +130,7 @@ export function emptyData(): Data {
     ],
     doneColumnId: "done",
     tasks: [],
+    areas: [],
+    activity: [],
   };
 }

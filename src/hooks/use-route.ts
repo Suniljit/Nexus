@@ -1,15 +1,18 @@
 import { useSyncExternalStore } from "react";
 
-const VIEWS = [
-  "today",
-  "inbox",
-  "upcoming",
-  "anytime",
-  "someday",
-  "logbook",
-  "board",
-  "project",
+/** The fixed screens, in the order the sidebar lists them. */
+export const VIEW_NAMES = [
+  ["inbox", "Inbox"],
+  ["today", "Today"],
+  ["upcoming", "Upcoming"],
+  ["anytime", "Anytime"],
+  ["someday", "Someday"],
+  ["board", "Board"],
+  ["logbook", "Logbook"],
+  ["activity", "Activity"],
 ] as const;
+
+const VIEWS = [...VIEW_NAMES.map(([view]) => view), "project", "area"] as const;
 
 export type View = (typeof VIEWS)[number];
 

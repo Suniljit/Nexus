@@ -6,19 +6,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { toDay } from "@/core/dates";
 import type { Store } from "@/data/store";
-
-function download(text: string) {
-  const url = URL.createObjectURL(
-    new Blob([text], { type: "application/json" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `nexus-backup-${toDay(new Date())}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+import { exportBackup, exportMarkdown } from "@/lib/export";
 
 /** The data is only on this device: let it be saved out and brought back. */
 export function Backup({ store }: { store: Store }) {
@@ -46,10 +35,19 @@ export function Backup({ store }: { store: Store }) {
           variant="outline"
           size="xs"
           onClick={() => {
-            download(store.exportJson());
+            exportBackup(store.exportJson());
           }}
         >
           Export backup
+        </Button>
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() => {
+            exportMarkdown(store.getSnapshot().data);
+          }}
+        >
+          Export Markdown
         </Button>
         <Button
           variant="outline"
@@ -94,9 +92,9 @@ export function Backup({ store }: { store: Store }) {
           <DialogContent>
             <DialogTitle>Replace everything?</DialogTitle>
             <DialogDescription>
-              Importing replaces all to-dos, projects and columns on this device
-              with the ones in the file. A copy of what you have now is kept
-              first.
+              Importing replaces all to-dos, areas, projects, columns and
+              history on this device with the ones in the file. A copy of what
+              you have now is kept first.
             </DialogDescription>
             <Button
               variant="destructive"
