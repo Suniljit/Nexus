@@ -1,5 +1,5 @@
-// The only door between the page and the computer: reading and saving the data
-// file. Sandboxed preload scripts have to be CommonJS, hence ".cts".
+// The only door between the page and the computer: the data file, quick capture
+// and reading the calendar. Sandboxed preload scripts have to be CommonJS, hence ".cts".
 import electron = require("electron");
 
 // The calls are synchronous, so that a change is on disk before the app moves
@@ -35,5 +35,13 @@ electron.contextBridge.exposeInMainWorld("nexusCapture", {
     electron.ipcRenderer.sendSync("nexus:capture", "shortcut") as unknown,
   hide: () => {
     electron.ipcRenderer.sendSync("nexus:capture", "hide");
+  },
+});
+
+electron.contextBridge.exposeInMainWorld("nexusCalendar", {
+  read: (day: string, request: boolean) =>
+    electron.ipcRenderer.invoke("nexus:calendar", day, request),
+  openSettings: () => {
+    void electron.ipcRenderer.invoke("nexus:calendar-settings");
   },
 });

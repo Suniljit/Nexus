@@ -5,7 +5,8 @@ for macOS, with a Cloudflare Worker behind it.
 
 ## Setup
 
-Needs Node 24.15 or later (see `.nvmrc`).
+Needs Node 24.15 or later (see `.nvmrc`). Building the Mac app also needs Xcode's
+command line tools (`xcode-select --install`).
 
 ```sh
 npm install   # also installs the git hooks
@@ -26,6 +27,12 @@ In the Mac app, press Control Shift Space in any app, type a to-do and press
 Return to send it to the Inbox, or Command Return for Today. Nexus has to be
 running; its window can be closed.
 
+## Meetings
+
+In the Mac app, Today lists the day's meetings from Apple Calendar once you allow
+it. **Calendars** chooses which ones to show. Nexus only reads: it never changes
+your calendar, reads no attachments or attendees, and saves no meeting details.
+
 ## Commands
 
 | Command               | What it does                                 |
@@ -44,6 +51,7 @@ running; its window can be closed.
 | `src/core/` | Data model and rules, no React       |
 | `src/data/` | Where data is saved                  |
 | `electron/` | Mac app shell                        |
+| `native/`   | Swift helper that reads the calendar |
 | `worker/`   | Cloudflare Worker (the API)          |
 
 ## Checks

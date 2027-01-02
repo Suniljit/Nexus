@@ -13,6 +13,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVerticalIcon } from "lucide-react";
 import type { DOMAttributes } from "react";
 import { AddItem } from "@/components/AddItem";
+import { Meetings } from "@/components/Meetings";
 import { TaskRow } from "@/components/TaskRow";
 import { formatLong } from "@/core/dates";
 import type { Task } from "@/core/model";
@@ -120,6 +121,7 @@ export function TodayView() {
           {formatLong(today)}, {left} left
         </p>
       </header>
+      <Meetings day={today} />
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}

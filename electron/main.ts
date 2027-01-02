@@ -2,6 +2,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { app, BrowserWindow, ipcMain, net, protocol, shell } from "electron";
 import { resolveAppPath } from "./app-path.js";
+import { CALENDAR_SETTINGS_URL, readCalendar } from "./calendar.js";
 import { createCapture } from "./capture.js";
 import { createDataFile, type DataFile } from "./data-file.js";
 
@@ -9,6 +10,10 @@ const APP_URL = "app://nexus/";
 const webRoot = path.join(import.meta.dirname, "..", "dist");
 const preload = path.join(import.meta.dirname, "preload.cjs");
 const capture = createCapture(`${APP_URL}#/capture`, preload);
+// Built from native/ (see package.json); the packaged app carries its own copy.
+const calendarHelper = app.isPackaged
+  ? path.join(process.resourcesPath, "nexus-calendar")
+  : path.join(import.meta.dirname, "..", "native-out", "nexus-calendar");
 let mainWindow: BrowserWindow | null = null;
 // CI sets this to check that the packaged app starts and renders, then quits.
 const smokeTest = process.env["NEXUS_SMOKE_TEST"] === "1";
@@ -69,6 +74,17 @@ function serveCapture(): void {
   });
 }
 
+function serveCalendar(): void {
+  ipcMain.handle("nexus:calendar", (event, day, request) => {
+    if (!event.senderFrame?.url.startsWith(APP_URL)) throw new Error("Refused");
+    return readCalendar(calendarHelper, day, request);
+  });
+  ipcMain.handle("nexus:calendar-settings", (event) => {
+    if (!event.senderFrame?.url.startsWith(APP_URL)) throw new Error("Refused");
+    return shell.openExternal(CALENDAR_SETTINGS_URL);
+  });
+}
+
 function createWindow(): void {
   const window = new BrowserWindow({
     width: 1100,
@@ -119,6 +135,16 @@ async function runSmokeTest(window: BrowserWindow): Promise<void> {
         check();
       })
     `);
+    // The calendar helper is in the package and runs. Without --request it
+    // never asks for permission.
+    await window.webContents.executeJavaScript(`
+      window.nexusCalendar.read("2027-01-04", false).then((reply) => {
+        const { status } = JSON.parse(reply);
+        if (!["ok", "not-asked", "denied"].includes(status)) {
+          throw new Error("Unexpected calendar status: " + status);
+        }
+      })
+    `);
     // The quick capture window opens and renders too.
     await capture.show().webContents.executeJavaScript(`
       new Promise((resolve) => {
@@ -160,6 +186,7 @@ if (!app.requestSingleInstanceLock()) {
 
     serveData();
     serveCapture();
+    serveCalendar();
     // The smoke test must not take the shortcut from a copy already running.
     if (!smokeTest) capture.register();
     createWindow();
