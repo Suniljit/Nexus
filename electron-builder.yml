@@ -8,7 +8,15 @@ files:
   - package.json
   # Everything the app needs is bundled into dist/ by Vite.
   - "!node_modules/**"
+# The program that reads Apple Calendar (built from native/).
+extraResources:
+  - from: native-out/nexus-calendar
+    to: nexus-calendar
 mac:
+  # What macOS shows when it asks for calendar access.
+  extendInfo:
+    NSCalendarsFullAccessUsageDescription: Nexus shows today's meetings next to your to-dos.
+    NSCalendarsUsageDescription: Nexus shows today's meetings next to your to-dos.
   category: public.app-category.productivity
   # Ad-hoc signature: free, no Apple developer account.
   identity: "-"

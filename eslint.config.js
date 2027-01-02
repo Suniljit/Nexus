@@ -12,6 +12,7 @@ export default defineConfig([
     "dist-electron",
     "dist-worker",
     "release",
+    "native-out",
     "coverage",
     ".wrangler",
   ]),
